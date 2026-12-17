@@ -1,0 +1,14 @@
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC", "BLE", "D"]
+ignore = [
+    "E501", "B905", "E731", "BLE001", "ASYNC230", "SIM115",
+    "D100", "D104", "D107",   # missing module / package / __init__ docstrings
+    "D205", "D415",           # summary-line formatting on existing docstrings
+    "ASYNC109"
+]
+
+[lint.pydocstyle]
+convention = "google"

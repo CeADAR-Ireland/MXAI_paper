@@ -1,0 +1,15 @@
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "D"]
+ignore = [
+    "E501", "B905", "E731",
+    "D100", "D104", "D107",   # missing module / package / __init__ docstrings
+    "D205", "D415",           # summary-line formatting on existing docstrings
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"__tests__/*" = ["D"]
+
+"core/model_zip_handler.py" = ["D"]   # remove once you move it to tests/

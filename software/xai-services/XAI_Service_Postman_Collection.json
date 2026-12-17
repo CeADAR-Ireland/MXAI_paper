@@ -1,0 +1,422 @@
+{
+  "info": {
+    "name": "Unified XAI Service API",
+    "description": "Complete API collection for the Unified XAI Service supporting Image and Time Series explanations with multiple XAI methods (SHAP, LIME, GradCAM) and multiple models (XGBoost, Prophet, LSTM).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5001",
+      "type": "string"
+    },
+    {
+      "key": "shared_dir",
+      "value": "/shared",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health & Info",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Check if the service is running and healthy"
+          },
+          "response": []
+        },
+        {
+          "name": "List Available Methods",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/xai/methods",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "methods"]
+            },
+            "description": "Get list of all available XAI methods"
+          },
+          "response": []
+        }
+      ],
+      "description": "Health check and service information endpoints"
+    },
+    {
+      "name": "Image XAI",
+      "item": [
+        {
+          "name": "Image - SHAP (Partition Explainer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"image_shap_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/image_shap_001/cat.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/resnet50.pth\",\n  \"config\": {\n    \"explainer\": \"partition\",\n    \"top_k\": 5,\n    \"max_evals\": 500,\n    \"save_numpy\": true,\n    \"colormap\": \"RdBu_r\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Generate SHAP explanations for image classification using Partition Explainer (model-agnostic, works with any classifier)"
+          },
+          "response": []
+        },
+        {
+          "name": "Image - SHAP (Gradient Explainer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"image_shap_gradient_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/image_shap_001/dog.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/resnet50.pth\",\n  \"config\": {\n    \"explainer\": \"gradient\",\n    \"top_k\": 3,\n    \"device\": \"auto\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Generate SHAP explanations using Gradient Explainer (faster, for gradient-based models)"
+          },
+          "response": []
+        },
+        {
+          "name": "Image - GradCAM",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"image_gradcam_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"gradcam\",\n  \"data_path\": \"{{shared_dir}}/uploads/image_gradcam_001/chest_xray.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/pneumonia_detector.pth\",\n  \"config\": {\n    \"method\": \"gradcam\",\n    \"colormap\": \"hot\",\n    \"alpha\": 0.5,\n    \"multi_label\": true,\n    \"threshold\": 0.5,\n    \"top_k\": 3,\n    \"save_numpy\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Generate GradCAM heatmaps for CNN models (great for medical imaging)"
+          },
+          "response": []
+        },
+        {
+          "name": "Image - GradCAM (All Methods)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"image_gradcam_all_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"gradcam\",\n  \"data_path\": \"{{shared_dir}}/uploads/image_gradcam_001/cat.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/resnet50.pth\",\n  \"config\": {\n    \"method\": \"all\",\n    \"colormap\": \"jet\",\n    \"save_numpy\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Generate all GradCAM variants: standard GradCAM + Guided GradCAM + Guided Backprop"
+          },
+          "response": []
+        },
+        {
+          "name": "Image - LIME",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"image_lime_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"lime\",\n  \"data_path\": \"{{shared_dir}}/uploads/image_lime_001/dog.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/resnet50.pth\",\n  \"config\": {\n    \"num_samples\": 1000,\n    \"num_features\": 10,\n    \"top_labels\": 5,\n    \"hide_color\": 0,\n    \"batch_size\": 10,\n    \"compare_top_classes\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Generate LIME explanations using superpixel segmentation (model-agnostic)"
+          },
+          "response": []
+        },
+        {
+          "name": "Image - Multi-label Classification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"image_multilabel_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"gradcam\",\n  \"data_path\": \"{{shared_dir}}/uploads/multilabel_001/chest_xray.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/multilabel_classifier.pth\",\n  \"config\": {\n    \"method\": \"gradcam\",\n    \"multi_label\": true,\n    \"threshold\": 0.5,\n    \"top_k\": 5,\n    \"colormap\": \"hot\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Handle multi-label image classification (generates separate explanations for each predicted class)"
+          },
+          "response": []
+        }
+      ],
+      "description": "Image XAI endpoints - SHAP, GradCAM, and LIME for image classification"
+    },
+    {
+      "name": "Time Series XAI",
+      "item": [
+        {
+          "name": "Time Series - SHAP with XGBoost",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"ts_xgboost_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/ts_001/sales_data.csv\",\n  \"config\": {\n    \"model_type\": \"xgboost\",\n    \"date_column\": \"date\",\n    \"target_column\": \"sales\",\n    \"freq\": \"D\",\n    \"lag_features\": [1, 7, 14, 30],\n    \"rolling_windows\": [7, 14, 30],\n    \"time_features\": true,\n    \"cyclical_encoding\": true,\n    \"xgboost\": {\n      \"n_estimators\": 300,\n      \"max_depth\": 6,\n      \"learning_rate\": 0.05,\n      \"subsample\": 0.8\n    },\n    \"train_split\": 0.7,\n    \"val_split\": 0.15,\n    \"shap_sample_size\": 100,\n    \"save_model\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Time series forecasting with XGBoost + SHAP explanations (fast, general-purpose)"
+          },
+          "response": []
+        },
+        {
+          "name": "Time Series - SHAP with Prophet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"ts_prophet_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/ts_prophet_001/tourism_data.csv\",\n  \"config\": {\n    \"model_type\": \"prophet\",\n    \"date_column\": \"date\",\n    \"target_column\": \"visitors\",\n    \"freq\": \"M\",\n    \"lag_features\": [1, 3, 6, 12],\n    \"rolling_windows\": [3, 6, 12],\n    \"time_features\": true,\n    \"cyclical_encoding\": true,\n    \"prophet\": {},\n    \"train_split\": 0.7,\n    \"val_split\": 0.15,\n    \"shap_sample_size\": 100,\n    \"save_model\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Time series forecasting with Prophet + SHAP explanations (excellent for seasonality)"
+          },
+          "response": []
+        },
+        {
+          "name": "Time Series - SHAP with LSTM",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"ts_lstm_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/ts_lstm_001/stock_prices.csv\",\n  \"config\": {\n    \"model_type\": \"lstm\",\n    \"date_column\": \"date\",\n    \"target_column\": \"price\",\n    \"freq\": \"D\",\n    \"lag_features\": [1, 5, 10, 20],\n    \"rolling_windows\": [5, 10, 20],\n    \"time_features\": true,\n    \"cyclical_encoding\": true,\n    \"lstm\": {\n      \"lookback\": 10,\n      \"lstm_units\": 128,\n      \"dropout\": 0.3,\n      \"epochs\": 100,\n      \"batch_size\": 32\n    },\n    \"train_split\": 0.7,\n    \"val_split\": 0.15,\n    \"shap_sample_size\": 100,\n    \"save_model\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Time series forecasting with LSTM + SHAP explanations (deep learning for complex patterns)"
+          },
+          "response": []
+        },
+        {
+          "name": "Time Series - Daily Frequency",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"ts_daily_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/ts_daily_001/daily_metrics.csv\",\n  \"config\": {\n    \"model_type\": \"xgboost\",\n    \"date_column\": \"date\",\n    \"target_column\": \"metric\",\n    \"freq\": \"D\",\n    \"lag_features\": [1, 7, 14],\n    \"rolling_windows\": [7, 14, 28],\n    \"xgboost\": {\n      \"n_estimators\": 200,\n      \"max_depth\": 5\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Daily time series with weekly patterns"
+          },
+          "response": []
+        },
+        {
+          "name": "Time Series - Monthly Frequency",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"ts_monthly_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/ts_monthly_001/monthly_revenue.csv\",\n  \"config\": {\n    \"model_type\": \"prophet\",\n    \"date_column\": \"month\",\n    \"target_column\": \"revenue\",\n    \"freq\": \"M\",\n    \"lag_features\": [1, 3, 6, 12],\n    \"rolling_windows\": [3, 6, 12]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Monthly time series with yearly seasonality"
+          },
+          "response": []
+        }
+      ],
+      "description": "Time Series XAI endpoints - SHAP with XGBoost, Prophet, and LSTM"
+    },
+    {
+      "name": "Examples - Real World Use Cases",
+      "item": [
+        {
+          "name": "Medical Imaging - Pneumonia Detection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"medical_pneumonia_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"gradcam\",\n  \"data_path\": \"{{shared_dir}}/uploads/medical_001/chest_xray.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/pneumonia_detector.pth\",\n  \"config\": {\n    \"method\": \"all\",\n    \"colormap\": \"hot\",\n    \"alpha\": 0.4,\n    \"multi_label\": true,\n    \"threshold\": 0.5,\n    \"top_k\": 3,\n    \"save_numpy\": true,\n    \"classes_file\": \"{{shared_dir}}/models/medical_classes.txt\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Medical imaging diagnosis with explainability for pneumonia detection"
+          },
+          "response": []
+        },
+        {
+          "name": "E-Commerce - Sales Forecasting",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"ecommerce_sales_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/ecommerce_001/daily_sales.csv\",\n  \"config\": {\n    \"model_type\": \"xgboost\",\n    \"date_column\": \"date\",\n    \"target_column\": \"sales\",\n    \"freq\": \"D\",\n    \"lag_features\": [1, 7, 14, 28],\n    \"rolling_windows\": [7, 14, 28],\n    \"time_features\": true,\n    \"cyclical_encoding\": true,\n    \"xgboost\": {\n      \"n_estimators\": 400,\n      \"max_depth\": 7,\n      \"learning_rate\": 0.03\n    },\n    \"shap_sample_size\": 150\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "E-commerce sales forecasting with promotional effects"
+          },
+          "response": []
+        },
+        {
+          "name": "Wildlife - Animal Classification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"wildlife_001\",\n  \"data_type\": \"image\",\n  \"xai_method\": \"lime\",\n  \"data_path\": \"{{shared_dir}}/uploads/wildlife_001/tiger.jpg\",\n  \"model_path\": \"{{shared_dir}}/models/wildlife_classifier.h5\",\n  \"config\": {\n    \"num_samples\": 2000,\n    \"num_features\": 15,\n    \"top_labels\": 5,\n    \"compare_top_classes\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Wildlife classification with model-agnostic explanations"
+          },
+          "response": []
+        },
+        {
+          "name": "Energy - Demand Forecasting",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"energy_demand_001\",\n  \"data_type\": \"timeseries\",\n  \"xai_method\": \"shap\",\n  \"data_path\": \"{{shared_dir}}/uploads/energy_001/hourly_demand.csv\",\n  \"config\": {\n    \"model_type\": \"lstm\",\n    \"date_column\": \"timestamp\",\n    \"target_column\": \"demand_mw\",\n    \"freq\": \"H\",\n    \"lag_features\": [1, 24, 168],\n    \"rolling_windows\": [24, 168],\n    \"lstm\": {\n      \"lookback\": 24,\n      \"lstm_units\": 256,\n      \"dropout\": 0.2,\n      \"epochs\": 150\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/xai/explain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "xai", "explain"]
+            },
+            "description": "Hourly energy demand forecasting with LSTM"
+          },
+          "response": []
+        }
+      ],
+      "description": "Real-world use case examples across different domains"
+    }
+  ]
+}

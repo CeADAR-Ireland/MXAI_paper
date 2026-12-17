@@ -1,0 +1,31 @@
+services:
+  mock:
+    build: .
+    image: mxai-concurrency
+    command: gunicorn -w 4 -b 0.0.0.0:5001 mock_server:app
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health')"]
+      interval: 2s
+      retries: 15
+
+  test:
+    image: mxai-concurrency
+    depends_on:
+      mock:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./payloads:/app/payloads
+      - ./output:/app/output
+    environment:
+      TARGET_URL: ${TARGET_URL:-http://mock:5001/api/xai/explain}
+      PAYLOAD_FILE: ${PAYLOAD_FILE:-/app/payloads/request_body_mock.json}
+    command:
+      - sh
+      - -c
+      - |
+        python3 concurrency_test.py --url "$$TARGET_URL" --payload_file "$$PAYLOAD_FILE" \
+          --concurrency 1 5 10 25 50 100 --requests_per_level 50 \
+          --out /app/output/concurrency_results.csv &&
+        python3 plot_concurrency.py --csv /app/output/concurrency_results.csv --outdir /app/output/figures

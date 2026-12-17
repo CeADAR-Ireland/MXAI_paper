@@ -1,0 +1,231 @@
+# MXAI - generic deployment.
+#
+# All configuration comes from a single root `.env` file (copy `.env.example`).
+# Required values use `${VAR:?message}`, so `docker compose` stops with a clear
+# error if one is missing, instead of starting with an insecure default.
+#
+# Optional Keycloak (identity provider) for evaluation: enable with
+#   docker compose --profile keycloak up -d --build
+# For production, point KEYCLOAK_ISSUER at your own identity provider.
+#
+# Requires Docker Compose >= 2.24 (optional `env_file`).
+name: mxai
+
+services:
+  # --- MongoDB: explanation records and job status -------------------------
+  mongodb:
+    image: mongo:7.0
+    container_name: xai-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-xai_db}
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks:
+      - xai-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- MinIO: object storage for uploaded datasets/models and results ------
+  minio:
+    image: ${MINIO_IMAGE:-bitnamilegacy/minio:2025.7.23-debian-12-r5}
+    container_name: minio-buckets
+    restart: unless-stopped
+    user: root
+    ports:
+      - "127.0.0.1:9202:9000"   # S3 API (browser presigned URLs; expose via reverse proxy)
+      - "127.0.0.1:9203:9001"   # admin console (never expose publicly)
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    command: server /data --address "0.0.0.0:9000" --console-address "0.0.0.0:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - xai-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # --- One-shot job: create buckets, then exit -----------------------------
+  minio-setup:
+    image: amazon/aws-cli:2.17.18
+    container_name: minio-setup
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        S3="aws --endpoint-url http://minio-buckets:9000"
+        for b in uploads mxai-data sample; do
+          $$S3 s3 ls "s3://$$b" >/dev/null 2>&1 || $$S3 s3 mb "s3://$$b"
+        done
+        $$S3 s3api put-bucket-policy --bucket sample --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::sample/*"]}]}'
+        echo "MinIO seed complete"
+    networks:
+      - xai-network
+  # --- Backend API (Node.js/Express) ---------------------------------------
+  backend:
+    image: ${MXAI_BACKEND_IMAGE:-mxai/backend:local}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: xai-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.production
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3001
+      MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongodb:27017/xai_management?authSource=admin
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env (openssl rand -hex 32)}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL in .env (allowed browser origin)}
+      XAI_SERVICE_URL: ${XAI_SERVICE_URL:-http://xai-services:5001}
+      # Identity provider (any OpenID Connect provider; Keycloak tested)
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?set KEYCLOAK_ISSUER in .env}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-xai-backend}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      # Object storage
+      MINIO_ENDPOINT: http://minio-buckets:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT in .env}
+      MINIO_UI_BASE_URL: ${MINIO_UI_BASE_URL:-}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: uploads
+      MINIO_BUCKET_RESULT: mxai-data
+      KEYCLOAK_JWKS_URI: ${KEYCLOAK_JWKS_URI:-}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-setup:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+      
+    ports:
+      - "127.0.0.1:4001:3001"
+    networks:
+      - xai-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # --- Frontend (React, served by nginx) -----------------------------------
+  frontend:
+    image: ${MXAI_FRONTEND_IMAGE:-mxai/frontend:local}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Compiled into the JavaScript bundle: changing any of these needs a rebuild.
+        VITE_API_URL: ${VITE_API_URL:?set VITE_API_URL in .env}
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:?set VITE_KEYCLOAK_URL in .env}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:?set VITE_KEYCLOAK_REALM in .env}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:?set VITE_KEYCLOAK_CLIENT_ID in .env}
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+    container_name: xai-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - backend
+    networks:
+      - xai-network
+
+  # --- Tabular XAI service (Python/Flask: SHAP, LIME) ----------------------
+  xai-services:
+    image: ${MXAI_XAI_IMAGE:-mxai/xai-services:local}
+    build:
+      context: ./xai-services
+      dockerfile: Dockerfile
+    container_name: xai-services
+    restart: unless-stopped
+    environment:
+      FLASK_ENV: production
+      FLASK_HOST: 0.0.0.0
+      FLASK_PORT: 5001
+      SHARED_DIR: /shared
+      STORAGE_MODE: minio
+      MINIO_ENDPOINT: http://minio-buckets:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: uploads
+      MINIO_BUCKET_RESULT: mxai-data
+      NODEJS_CALLBACK_URL: ${NODEJS_CALLBACK_URL:-http://backend:3001/v0/explanation/get-job-status}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-}
+      ENABLE_CALLBACK: ${ENABLE_CALLBACK:-true}
+    ports:
+      - "127.0.0.1:5001:5001"
+    volumes:
+      - shared-storage:/shared
+    depends_on:
+      minio:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - xai-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # --- OPTIONAL: local Keycloak for evaluation (profile "keycloak") --------
+  # Imports ./dev-keycloak-realm.json (realm xai-realm). Development mode only.
+  # Add "127.0.0.1 keycloak" to /etc/hosts so the browser and the backend
+  # container reach Keycloak at the same URL, http://localhost:8080.
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}
+    container_name: mxai-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./dev-keycloak-realm.json:/opt/keycloak/data/import/realm.json:ro
+      - keycloak_data:/opt/keycloak/data
+    networks:
+      xai-network:
+        aliases:
+          - keycloak
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  minio_data:
+  shared-storage:
+  keycloak_data:
+
+networks:
+  xai-network:
+    driver: bridge

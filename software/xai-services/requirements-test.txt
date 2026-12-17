@@ -1,0 +1,58 @@
+# Core Dependencies
+python-dotenv==1.0.0
+flask==3.0.0
+werkzeug==3.0.1
+gunicorn==21.2.0
+
+# Machine Learning Core
+numpy==2.0.2
+pandas>=2.0.0
+scikit-learn==1.8.0
+
+# XAI Libraries
+shap>=0.44.0
+lime>=0.2.0
+
+# Deep Learning
+torch>=2.0.0
+torchvision>=0.15.0
+transformers>=4.35.0
+
+# Computer Vision
+opencv-python-headless>=4.8.0
+Pillow>=10.0.0
+timm>=0.9.0
+grad-cam>=1.4.0
+scikit-image>=0.21.0
+
+# Time Series
+xgboost>=2.0.0
+prophet>=1.1.5
+
+# Visualization
+matplotlib>=3.8.0
+seaborn>=0.13.0
+plotly>=5.18.0
+
+# Utilities
+pyyaml>=6.0
+requests>=2.31.0
+joblib>=1.3.0
+scipy>=1.11.0
+lightgbm>=4.0.0
+
+# Storage
+minio>=7.2.0
+boto3>=1.34.0
+
+#textXAI
+rdflib>=7.0.0
+shap>=0.45.0
+transformers>=4.38.0
+torch>=2.0.0
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+requests>=2.31.0
+PyJWT==2.9.0
+
+pytest==8.3.4

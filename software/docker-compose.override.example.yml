@@ -1,0 +1,60 @@
+# docker-compose.override.yml.example
+#
+# Copy this to docker-compose.override.yml and fill in your real values.
+# docker-compose.override.yml is NOT tracked in git — Docker Compose merges it
+# on top of docker-compose.yml automatically when it sits in the same directory,
+# no -f flag needed.
+#
+#   cp docker-compose.override.yml.example docker-compose.override.yml
+#
+services:
+
+  minio:
+    environment:
+      # Public URL MinIO advertises to clients behind your reverse proxy.
+      # Leave both blank for a purely local/internal deployment.
+      MINIO_SERVER_URL: https://<your-public-url>
+      MINIO_BROWSER_REDIRECT_URL: https://<your-public-url>/minio-ui
+      MINIO_CORS_ALLOW_ORIGIN: "*"
+
+  # Optional — CeADAR-internal dataset registration. Leave both blank/unset
+  # unless CeADAR has asked you to enable this; registration is skipped
+  backend:
+    environment:
+      FRONTEND_URL: https://<your-public-url>/cyclops/mxai
+      # Cyclops Keycloak — request the realm URL from Cyclops if you don't have it
+      KEYCLOAK_ISSUER: https://<cyclops-keycloak-host>/realms/uself-realm
+      # MinIO — must match the minio service below and the xai-services block
+      MINIO_ENDPOINT: http://minio-buckets:9000
+      MINIO_PUBLIC_ENDPOINT: https://<your-public-url>
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+      MINIO_BUCKET: mxai-data
+      MINIO_BUCKET_RESULT: mxai-data
+
+      # Generate with: openssl rand -hex 32
+      SESSION_SECRET: "<generate-a-random-value-do-not-use-this-placeholder>"
+
+  xai-services:
+    environment:
+      STORAGE_MODE: minio
+      MINIO_ENDPOINT: http://minio-buckets:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+      MINIO_BUCKET: mxai-data
+      MINIO_BUCKET_RESULT: mxai-data
+      NODEJS_CALLBACK_URL: http://backend:3001/v0/explanation/get-job-status
+      ENABLE_CALLBACK: "true"
+      # Can legitimately differ from backend's MINIO_PUBLIC_ENDPOINT above if
+      # xai-services sits behind a different proxy path
+      MINIO_PUBLIC_ENDPOINT: https://<your-public-url>/cyclops/mxai/minio
+      BACKEND_PUBLIC_URL: https://<your-public-url>/cyclops/mxai/api
+
+  frontend:
+    build:
+      args:
+        VITE_API_URL: https://<your-public-url>/cyclops/mxai/api
+        VITE_KEYCLOAK_URL: https://<cyclops-keycloak-host>
+        VITE_KEYCLOAK_REALM: uself-realm
+        VITE_KEYCLOAK_CLIENT_ID: <client-id-cyclops-registered-for-your-mxai-instance>
+        VITE_BASE_PATH: /cyclops/mxai/

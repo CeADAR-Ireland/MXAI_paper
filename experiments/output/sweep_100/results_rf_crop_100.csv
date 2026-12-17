@@ -1,0 +1,9 @@
+latency_median_ms,latency_p95_ms,latency_std_ms,library,method,model_type,n_background,n_categorical_features,n_features,peak_memory_max_mib,peak_memory_median_mib,status,task_type,wall_time_s
+891.0954795010184,1095.5653881510443,80.84200477445316,dalex,shap,RandomForestClassifier,100,0,7,0.19140625,0.0,ok,classification,100.25
+73.88806300150463,88.2972086481459,6.182101863909523,alibi,shap,RandomForestClassifier,100,0,7,4.53515625,4.45703125,ok,classification,10.82
+75.94935400084069,90.31824854846491,6.210660520778746,interpret,shap,RandomForestClassifier,100,0,7,4.17578125,4.0546875,ok,classification,10.66
+68.34708350106666,81.1003669976344,7.41408380748228,interpret,lime,RandomForestClassifier,100,0,7,2.296875,2.08984375,ok,classification,9.15
+149.32218799913244,171.77542290319252,17.485611556963338,mxai,shap,RandomForestClassifier,100,0,7,0.30859375,0.01171875,ok,classification,18.78
+14.538291499775369,15.56219374997454,0.5073079729673584,mxai,lime,RandomForestClassifier,100,0,7,0.48046875,0.0,ok,classification,3.59
+76.3643750015035,90.0023145992236,5.255407407848665,mxai,shap_kernel_matched,RandomForestClassifier,100,0,7,4.59375,4.36328125,ok,classification,10.27
+51.3738129993726,67.73334825011261,5.557106866075028,mxai,lime_matched,RandomForestClassifier,100,0,7,2.3046875,2.0859375,ok,classification,7.38

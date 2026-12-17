@@ -1,0 +1,601 @@
+{
+  "info": {
+    "_postman_id": "477dcbdb-1281-4cf5-8dbd-23357231b96a",
+    "name": "XAI Management API",
+    "description": "API collection for the XAI Management Explanation endpoints (Intent endpoints have been removed — the API no longer exposes them). Run \"Keycloak > Generate Auth Token\" first; it saves the returned token into the `access_token` collection variable, which every other request inherits as a Bearer token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "7230172"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health Checks",
+      "item": [
+        {
+          "name": "Get Health Status",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Get service health status including database connection, uptime, and memory usage"
+          },
+          "response": []
+        }
+      ],
+      "description": "Health check endpoints for monitoring. No auth required."
+    },
+    {
+      "name": "Keycloak",
+      "item": [
+        {
+          "name": "Generate Auth Token (Password Grant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save the token so every other request in this collection picks it up automatically",
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set(\"access_token\", jsonData.access_token);",
+                  "    pm.collectionVariables.set(\"refresh_token\", jsonData.refresh_token);",
+                  "    console.log(\"access_token saved, expires in \" + jsonData.expires_in + \"s\");",
+                  "} else {",
+                  "    console.error(\"Token request failed: \" + pm.response.text());",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "client_id", "value": "xai-backend", "type": "text" },
+                {
+                  "key": "client_secret",
+                  "value": "{{keycloak_client_secret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{test_username}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{test_password}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak_url}}/realms/{{keycloak_realm}}/protocol/openid-connect/token",
+              "host": ["{{keycloak_url}}"],
+              "path": [
+                "realms",
+                "{{keycloak_realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Resource Owner Password grant against the confidential `xai-backend` client. Fill in `keycloak_client_secret`, `test_username`, and `test_password` in the collection variables before running this. On success, the test script below stores `access_token` for you — every other request in this collection inherits it as a Bearer token."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Auth Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set(\"access_token\", jsonData.access_token);",
+                  "    pm.collectionVariables.set(\"refresh_token\", jsonData.refresh_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token",
+                  "type": "text"
+                },
+                { "key": "client_id", "value": "xai-backend", "type": "text" },
+                {
+                  "key": "client_secret",
+                  "value": "{{keycloak_client_secret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{refresh_token}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak_url}}/realms/{{keycloak_realm}}/protocol/openid-connect/token",
+              "host": ["{{keycloak_url}}"],
+              "path": [
+                "realms",
+                "{{keycloak_realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Use once the access token from the password-grant request expires (default 300s), instead of logging in again."
+          },
+          "response": []
+        }
+      ],
+      "description": "Token acquisition for testing the API outside the browser. The frontend itself uses Auth Code + PKCE (mxai-client client) or the SSI QR-login flow — see API_DOCUMENTATION.md."
+    },
+    {
+      "name": "Upload",
+      "item": [
+        {
+          "name": "1. Get Presigned Upload URL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set(\"last_upload_key\", jsonData.data.key);",
+                  "    pm.collectionVariables.set(\"last_upload_url\", jsonData.data.uploadUrl);",
+                  "    pm.collectionVariables.set(\"last_file_url\", jsonData.data.fileUrl);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"diabetes_dataset.csv\",\n  \"contentType\": \"text/csv\",\n  \"folder\": \"staging\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/upload/presigned",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "upload", "presigned"]
+            },
+            "description": "Generates a presigned MinIO URL. The response's `key` and `fileUrl` are what you pass into Create Explanation; the `uploadUrl` is what you PUT the raw file bytes to (next request)."
+          },
+          "response": []
+        },
+        {
+          "name": "2. PUT File to Presigned URL",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "text/csv" }],
+            "body": {
+              "mode": "file",
+              "file": {}
+            },
+            "url": {
+              "raw": "{{last_upload_url}}",
+              "host": ["{{last_upload_url}}"]
+            },
+            "description": "Attach the actual file in the Body tab (binary) before sending. This goes directly to MinIO, not through the backend — note `auth` is disabled here since the presigned URL carries its own signature, not a Bearer token."
+          },
+          "response": []
+        },
+        {
+          "name": "List Files",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/upload/files",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "upload", "files"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get File by Key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/upload/file/{{last_upload_key}}",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "upload", "file", "{{last_upload_key}}"]
+            },
+            "description": "Currently reachable without a token — see Known Issues in API_DOCUMENTATION.md."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete File by Key",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/upload/file/{{last_upload_key}}",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "upload", "file", "{{last_upload_key}}"]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Presigned-upload flow used to get a dataset/model file into MinIO before creating an explanation."
+    },
+    {
+      "name": "Explanations",
+      "item": [
+        {
+          "name": "Get All Explanations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "Items per page (default: 10, max: 100)"
+                },
+                {
+                  "key": "search",
+                  "value": "diabetes",
+                  "description": "Matches explanation_id, purpose, method(s), modality, or status",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "explained",
+                  "description": "pending | processing | explained | failed | partial",
+                  "disabled": true
+                },
+                {
+                  "key": "modality",
+                  "value": "Tabular",
+                  "description": "Tabular | Image | TimeSeries | Text",
+                  "disabled": true
+                },
+                { "key": "sort_by", "value": "createdAt", "disabled": true },
+                { "key": "sort_order", "value": "desc", "disabled": true }
+              ]
+            },
+            "description": "Results are automatically scoped to the authenticated user — there is no user_id filter to pass."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Explanations by Status - Explained",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation?status=explained",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"],
+              "query": [{ "key": "status", "value": "explained" }]
+            },
+            "response": []
+          }
+        },
+        {
+          "name": "Get Explanations by Status - Processing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation?status=processing",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"],
+              "query": [{ "key": "status", "value": "processing" }]
+            },
+            "response": []
+          }
+        },
+        {
+          "name": "Get Explanations by Status - Failed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation?status=failed",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"],
+              "query": [{ "key": "status", "value": "failed" }]
+            },
+            "response": []
+          }
+        },
+        {
+          "name": "Get Explanation by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/{{explanation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "{{explanation_id}}"]
+            },
+            "description": "Do not add a ?version= query param — the current schema has no versioning and it will cause a false 404 (see Known Issues in API_DOCUMENTATION.md)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Explanation - SHAP (Tabular)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set(\"explanation_id\", jsonData.data.explanation_id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mxai_purpose\": \"Health Risk Prediction\",\n  \"task_type\": \"classification\",\n  \"predict_type\": \"binary\",\n  \"modality\": \"Tabular\",\n  \"mxai_method\": [\"shap\"],\n  \"dataset_file_key\": \"{{last_upload_key}}\",\n  \"dataset_file_url\": \"{{last_file_url}}\",\n  \"model_file_key\": \"staging/model-example.pkl\",\n  \"model_file_url\": \"{{base_url}}/v0/upload/file/staging/model-example.pkl\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"]
+            },
+            "description": "Replace dataset_file_key/url and model_file_key/url with real values from the Upload folder before sending. Returns immediately with status 'pending' — processing happens asynchronously."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Explanation - Multi-Method (SHAP + LIME, Tabular)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mxai_purpose\": \"Retention Analysis\",\n  \"task_type\": \"classification\",\n  \"predict_type\": \"binary\",\n  \"modality\": \"Tabular\",\n  \"mxai_method\": [\"shap\", \"lime\"],\n  \"dataset_file_key\": \"<key from Upload step>\",\n  \"dataset_file_url\": \"<fileUrl from Upload step>\",\n  \"model_file_key\": \"<key from Upload step>\",\n  \"model_file_url\": \"<fileUrl from Upload step>\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"]
+            },
+            "description": "Tabular supports shap + lime. Each method gets its own entry under execution.method_executions, processed sequentially."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Explanation - GradCAM (Image)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mxai_purpose\": \"Medical Image Analysis\",\n  \"task_type\": \"classification\",\n  \"predict_type\": \"binary\",\n  \"modality\": \"Image\",\n  \"mxai_method\": [\"gradcam\"],\n  \"dataset_file_key\": \"<key from Upload step>\",\n  \"dataset_file_url\": \"<fileUrl from Upload step>\",\n  \"model_file_key\": \"<key from Upload step>\",\n  \"model_file_url\": \"<fileUrl from Upload step>\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"]
+            },
+            "description": "Image modality also accepts shap and lime. This is a premium/Advanced-tier modality — requires that tier to be enabled on the deployment, or the request returns 403."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Explanation - SHAP (TimeSeries)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mxai_purpose\": \"Consumption Prediction\",\n  \"task_type\": \"regression\",\n  \"predict_type\": \"binary\",\n  \"modality\": \"TimeSeries\",\n  \"mxai_method\": [\"shap\"],\n  \"dataset_file_key\": \"<key from Upload step>\",\n  \"dataset_file_url\": \"<fileUrl from Upload step>\",\n  \"model_file_key\": \"<key from Upload step>\",\n  \"model_file_url\": \"<fileUrl from Upload step>\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation"]
+            },
+            "description": "TimeSeries only supports shap. Premium/Advanced-tier modality."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Explanation",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"context\": {\n    \"purpose\": \"Updated purpose text\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/{{explanation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "{{explanation_id}}"]
+            },
+            "description": "explanation_id, createdAt and is_deleted are stripped from the body even if sent."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Explanation Status - Explained",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"explained\",\n  \"error_message\": null\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/{{explanation_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "{{explanation_id}}", "status"]
+            },
+            "description": "Valid values: pending, processing, explained, failed, partial (case-insensitive). Note: omitting `status` entirely currently returns a 500, not a 400 — see Known Issues."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Explanation Status - Failed",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"failed\",\n  \"error_message\": \"Model execution timeout - dataset too large\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/{{explanation_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "{{explanation_id}}", "status"]
+            },
+            "response": []
+          }
+        },
+        {
+          "name": "Cancel Explanation Processing",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/{{explanation_id}}/cancel",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "{{explanation_id}}", "cancel"]
+            },
+            "description": "Only works while status is 'pending' or 'processing'."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Explanation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/{{explanation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "{{explanation_id}}"]
+            },
+            "description": "This is a hard delete — it also removes the uploaded dataset/model files and all result files from storage."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Explanation Statistics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v0/explanation/stats",
+              "host": ["{{base_url}}"],
+              "path": ["v0", "explanation", "stats"]
+            },
+            "response": []
+          }
+        }
+      ],
+      "description": "Explanation CRUD + lifecycle. All requests here require a Bearer token (inherited from the collection's Authorization tab — run Keycloak > Generate Auth Token first)."
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": { "type": "text/javascript", "exec": [""] }
+    },
+    {
+      "listen": "test",
+      "script": { "type": "text/javascript", "exec": [""] }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:4001",
+      "type": "string",
+      "description": "Backend base URL (no trailing slash, no /v0)"
+    },
+    {
+      "key": "keycloak_url",
+      "value": "http://localhost:9001",
+      "type": "string"
+    },
+    { "key": "keycloak_realm", "value": "xai-realm", "type": "string" },
+    {
+      "key": "keycloak_client_secret",
+      "value": "",
+      "type": "string",
+      "description": "xai-backend confidential client secret"
+    },
+    { "key": "test_username", "value": "", "type": "string" },
+    { "key": "test_password", "value": "", "type": "string" },
+    { "key": "access_token", "value": "", "type": "string" },
+    { "key": "refresh_token", "value": "", "type": "string" },
+    { "key": "explanation_id", "value": "XAI-001", "type": "string" },
+    { "key": "last_upload_key", "value": "", "type": "string" },
+    { "key": "last_upload_url", "value": "", "type": "string" },
+    { "key": "last_file_url", "value": "", "type": "string" }
+  ]
+}

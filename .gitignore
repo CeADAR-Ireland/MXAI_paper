@@ -1,0 +1,11 @@
+# macOS system files
+.DS_Store
+**/.DS_Store
+__pycache__/, 
+.pytest_cache/, 
+.ruff_cache/, 
+.venv/, 
+*.prof, 
+node_modules/, 
+dist/, 
+.env

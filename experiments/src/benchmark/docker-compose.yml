@@ -1,0 +1,13 @@
+# Convenience wrapper around `docker run`: mounts ./data and ./output.
+# Example:
+#   docker compose run --rm benchmark python3 run_benchmark.py \
+#       --data_csv /app/data/test_loan.csv --target_column loan_status \
+#       --model_type random_forest --task_type classification \
+#       --out /app/output/results.csv --raw_out /app/output/results_raw.json
+services:
+  benchmark:
+    build: .
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+    working_dir: /app
